@@ -404,10 +404,10 @@ function buildCloud() {
   const r = rng(3);
   const byMtime = Array.from({ length: N }, (_, i) => i).sort((a, b) => fMtime[a] - fMtime[b]);
   byMtime.forEach((i, k) => birth[i] = k / Math.max(N, 1));
-  const homelab = -1;
+  const bigSrc = -1;
   for (let i = 0; i < M; i++) {
     heat[i] = -999; rand[i] = r();
-    if (i < N) size[i] = Math.min(1.8, 0.55 + Math.log10(fSize[i] + 10) * 0.13) * (fSrc[i] === homelab ? 3.5 : REG[i] === 2 ? 1.5 : 1);
+    if (i < N) size[i] = Math.min(1.8, 0.55 + Math.log10(fSize[i] + 10) * 0.13) * (fSrc[i] === bigSrc ? 3.5 : REG[i] === 2 ? 1.5 : 1);
     else { size[i] = 0; birth[i] = 9; }
     const d = REG_DIR[REG[i]]; split[i * 3] = d[0] * 0.9; split[i * 3 + 1] = d[1] * 0.9; split[i * 3 + 2] = d[2] * 0.9;
   }
