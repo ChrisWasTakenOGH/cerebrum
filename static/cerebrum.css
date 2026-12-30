@@ -153,3 +153,10 @@ button { background: rgba(20,15,10,.55); color: var(--dim); }
 .pl-view { background: rgba(0,0,0,.25); }
 .pl-term { border-left-color: var(--ember); }
 body.inspecting #codex, body.inspecting .mirror { opacity: 0 !important; transition: opacity .8s; }
+
+/* ── halftone: the rice's look. Colours from the page (?ink, ?night, ?accent), set by paint() ── */
+body[data-theme="halftone"] { --bone: var(--ht-ink, #e8e2d4); --dim: color-mix(in srgb, var(--bone) 60%, transparent); --faint: color-mix(in srgb, var(--bone) 32%, transparent);
+  --hair: color-mix(in srgb, var(--bone) 16%, transparent); --ember: var(--ht-acc, #e0453a); --acc: var(--ht-acc, #e0453a);
+  --bg: var(--ht-night, #0b0b0c); --panel: color-mix(in srgb, var(--bg) 94%, transparent); --term: #070707; --termtx: var(--bone); }
+body[data-theme="halftone"] button { background: color-mix(in srgb, var(--bg) 70%, transparent); border-radius: 0; border-style: dotted; }
+body[data-theme="halftone"] #codex, body[data-theme="halftone"] .mirror { opacity: 0 !important; }

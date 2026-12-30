@@ -30,8 +30,17 @@ const THEMES = {
   azzurra:   { label: 'CARTA AZZVRRA', paper: '#090d12', edge: '#020305', stain: '#28323c', body: '#0a0f14', chalk: '#e2eaf2', shade: '#030507',
     hot: '#ffffff', glow: '#ffb08f', fire: '#9fe0ff', speck: '#cfe4ff', bloom: [1.15, 0.5, 0.86],
     pal: ['#d8ecff','#a8ccff','#98b6e0','#c8c0ff','#9ff0e0','#ffb08f','#e0d0ff','#b0e0ff'] },
+  // the Halftone rice's look: everything printed as dots on a night ground (the pass below); bone ink, one accent for activity.
+  // ?ink=RRGGBB&night=RRGGBB&accent=RRGGBB take the colours of whatever the desktop is wearing.
+  halftone:  { label: 'HALFTONE', paper: '#0b0b0c', edge: '#040404', stain: '#1a1a1c', body: '#0d0d0e', chalk: '#e8e2d4', shade: '#060606',
+    hot: '#ffffff', glow: '#e0453a', fire: '#ff6a50', speck: '#e8e2d4', bloom: [0.55, 0.35, 0.85], dots: true,
+    pal: ['#e8e2d4','#cfc8b8','#b3ac9c','#968f80','#e0453a','#f4efe4','#7d776a','#dad3c3'] },
 };
-const THEME_ORDER = ['carbone', 'sanguigna', 'azzurra'];
+{ const qs = new URLSearchParams(location.search), hex = k => /^[0-9a-fA-F]{6}$/.test(qs.get(k) || '') ? '#' + qs.get(k) : null, H = THEMES.halftone;
+  if (hex('ink')) H.chalk = H.speck = H.pal[0] = hex('ink');
+  if (hex('night')) H.paper = H.body = hex('night');
+  if (hex('accent')) H.glow = H.fire = H.pal[4] = hex('accent'); }
+const THEME_ORDER = ['carbone', 'sanguigna', 'azzurra', 'halftone'];
 let theme = localStorage.getItem('cerebrum.theme') || 'carbone';
 if (!THEMES[theme]) theme = 'carbone';
 const OPC = { read: '#9fe8ff', write: '#ffb08f', create: '#fff3b0', move: '#fff3b0', delete: '#ff5a5a', tool: '#ff9466', think: '#ff9466', net: '#7fe0d0', disk: '#c9b6ff', overflow: '#ff5a5a' };
@@ -69,10 +78,31 @@ const lens = new ShaderPass({            // the camera: chromatic fringe, vignet
     }`,
 });
 composer.addPass(lens);
+const halftone = new ShaderPass({        // the Halftone theme: the frame printed as dots, one a cell, sized by its light; colour kept only where it is strong
+  uniforms: { tDiffuse: { value: null }, uOn: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uCell: { value: 4 },
+              uInk: { value: new THREE.Color('#e8e2d4') }, uNight: { value: new THREE.Color('#0b0b0c') } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uOn, uCell; uniform vec2 uRes; uniform vec3 uInk, uNight; varying vec2 vUv;
+    void main(){
+      vec2 p = vUv * uRes, q = floor(p / uCell), cc = (q + .5) * uCell;
+      vec3 c = vec3(0.);
+      for (int i = 0; i < 4; i++) { vec2 o = (vec2(mod(float(i), 2.), floor(float(i) / 2.)) - .5) * uCell * .5; c += texture2D(tDiffuse, (cc + o) / uRes).rgb; }
+      c *= .25;
+      float l = dot(c, vec3(.3, .55, .15)), m = max(c.r, max(c.g, c.b)), sat = m > .02 ? (m - min(c.r, min(c.g, c.b))) / m : 0.;
+      float r = uCell * .5 * min(1.15, sqrt(max(l - .02, 0.)) * 1.25), d = length(p - cc);
+      float cov = 1. - smoothstep(r - .6, r + .6, d);
+      vec3 ink = mix(uInk * min(1., .55 + l), c / max(m, .001), smoothstep(.35, .7, sat));   // grey is ink; strong colour stays itself
+      vec3 o = mix(uNight, ink, cov);
+      gl_FragColor = vec4(mix(texture2D(tDiffuse, vUv).rgb, o, uOn), 1.);
+    }`,
+});
+composer.addPass(halftone);
+const dotRes = () => { const pr = renderer.getPixelRatio(); halftone.uniforms.uRes.value.set(innerWidth * pr, innerHeight * pr); halftone.uniforms.uCell.value = Math.round(3.5 * pr); };
+dotRes();
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
-  uniforms.uScale.value = innerHeight * 0.0052; lens.uniforms.uAspect.value = innerWidth / innerHeight;
+  uniforms.uScale.value = innerHeight * 0.0052; lens.uniforms.uAspect.value = innerWidth / innerHeight; dotRes();
 });
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -437,6 +467,8 @@ function paint() {
   [bloom.strength, bloom.radius, bloom.threshold] = T.bloom;
   document.body.dataset.theme = theme; $('#b-theme').textContent = T.label;
   inkShared.uFire.value.set(T.fire);
+  halftone.uniforms.uOn.value = T.dots ? 1 : 0; halftone.uniforms.uInk.value.set(T.chalk); halftone.uniforms.uNight.value.set(T.paper);
+  if (T.dots) { const r = document.body.style; r.setProperty('--ht-ink', T.chalk); r.setProperty('--ht-night', T.paper); r.setProperty('--ht-acc', T.glow); }
   renderSources();
 }
 
@@ -1025,7 +1057,9 @@ function connect() {
 function applyMetrics(m) {
   for (const [k, v] of Object.entries(m)) METRICS_SEEN[k] = v;
   const keys = Object.keys(METRICS_SEEN); $('#metrics').hidden = !keys.length;
-  $('#metric-list').innerHTML = keys.slice(0, 8).map(k => { const v = METRICS_SEEN[k];
+  const flat = (k, v) => v && typeof v === 'object' ? Object.entries(v).flatMap(([a, b]) => flat(k + ' ' + a, b)) : [[k, v]];
+  const rows = keys.flatMap(k => flat(k, METRICS_SEEN[k]));
+  $('#metric-list').innerHTML = rows.slice(0, 8).map(([k, v]) => {
     return `<div class="n"><span>${escapeHtml(k.toUpperCase())}</span><span>${escapeHtml(typeof v === 'number' ? (Math.abs(v) <= 1 && v % 1 ? (v * 100).toFixed(1) + '%' : v.toLocaleString()) : String(v).slice(0, 40))}</span></div>`; }).join('');
 }
 const METRICS_SEEN = {};

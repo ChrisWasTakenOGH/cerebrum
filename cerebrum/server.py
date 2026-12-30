@@ -292,7 +292,8 @@ class Watcher(threading.Thread):
             d = stack.pop()
             w = self.libc.inotify_add_watch(self.fd, d.encode(), mask)
             if w < 0:
-                if not self.full:
+                import ctypes, errno
+                if ctypes.get_errno() == errno.ENOSPC and not self.full:      # others (no permission, gone) just skip that folder
                     self.full = True
                     print("cerebrum: out of inotify watches; raise fs.inotify.max_user_watches or use \"watch\": \"poll\"", flush=True)
                 continue
