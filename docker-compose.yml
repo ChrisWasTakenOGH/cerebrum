@@ -1,0 +1,15 @@
+# Cerebrum in a container. Your storage is mounted read-only under /data, and the
+# config (cerebrum.json) points its sources at those /data paths. The port is published
+# on 127.0.0.1 only: open http://127.0.0.1:8790/ on this machine.
+services:
+  cerebrum:
+    build: .
+    restart: unless-stopped
+    user: "1000:1000"            # your user id (run `id -u`), so it can read your files
+    ports:
+      - "127.0.0.1:8790:8790"
+    volumes:
+      - ./cerebrum.docker.json:/config/cerebrum.json:ro
+      - ${HOME}:/data/home:ro
+      # - /mnt/games:/data/games:ro
+      # - /mnt/nas/photos:/data/nas:ro

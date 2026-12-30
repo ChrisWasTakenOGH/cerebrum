@@ -1,0 +1,6 @@
+{
+  "socket": "off",
+  "sources": [
+    { "id": "home", "label": "HOME", "path": "/data/home", "watch": "auto" }
+  ]
+}

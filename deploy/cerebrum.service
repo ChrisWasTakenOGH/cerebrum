@@ -1,0 +1,12 @@
+# systemd user unit: cp deploy/cerebrum.service ~/.config/systemd/user/ && systemctl --user enable --now cerebrum
+# (edit the two paths first)
+[Unit]
+Description=Cerebrum: your storage as a living brain
+
+[Service]
+ExecStart=/usr/bin/python3 %h/cerebrum/cerebrum/server.py --config %h/.config/cerebrum/cerebrum.json
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

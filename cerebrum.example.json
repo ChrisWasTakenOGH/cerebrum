@@ -1,0 +1,15 @@
+{
+  "bind": "127.0.0.1",
+  "port": 8790,
+  "rescan_minutes": 30,
+  "poll_seconds": 120,
+  "sources": [
+    { "id": "home",   "label": "HOME",        "path": "~",                 "watch": "auto" },
+    { "id": "games",  "label": "GAMES DRIVE", "path": "/mnt/games",        "watch": "auto", "reads": false },
+    { "id": "usb",    "label": "USB DISK",    "path": "/media/me/USB",     "watch": "poll" },
+    { "id": "nas",    "label": "NAS PHOTOS",  "path": "/mnt/nas/photos",   "watch": "poll", "color": "#c8b0ff" },
+    { "id": "system", "label": "SYSTEM",      "path": "/",                 "watch": "inotify", "reads": false,
+      "only": ["etc", "usr/share", "var/log"] }
+  ],
+  "skip": [".ssh", ".gnupg", "keyrings", ".pki", ".git", "node_modules", "__pycache__", ".cache"]
+}
