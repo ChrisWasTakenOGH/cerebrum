@@ -307,7 +307,7 @@ function layoutSingularity(base) {
 
 // ── the drawing: the real cortex in chalk on dark paper; it burns away into the other views ──
 const INSET = 0.006;
-const drawU = { uDis: { value: 0 }, uBody: { value: new THREE.Color() }, uChalk: { value: new THREE.Color() }, uShade: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() } };
+const drawU = { uReal: { value: 0 }, uDis: { value: 0 }, uBody: { value: new THREE.Color() }, uChalk: { value: new THREE.Color() }, uShade: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() } };
 const NOISE3 = `float hh(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float vn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(hh(i), hh(i + vec3(1,0,0)), f.x), mix(hh(i + vec3(0,1,0)), hh(i + vec3(1,1,0)), f.x), f.y),
@@ -317,7 +317,7 @@ const bodyVert = `attribute float aSulc; varying vec3 vN, vV, vW; varying float 
   void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vW = position; vec4 mv = viewMatrix * wp;
     vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vS = aSulc; gl_Position = projectionMatrix * mv; }`;
 const bodyMat = new THREE.ShaderMaterial({ uniforms: drawU, vertexShader: bodyVert, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2,
-  fragmentShader: `uniform vec3 uBody, uChalk, uShade, uGlow; uniform float uDis; varying vec3 vN, vV, vW; varying float vS; ${NOISE3}
+  fragmentShader: `uniform vec3 uBody, uChalk, uShade, uGlow; uniform float uDis, uReal; varying vec3 vN, vV, vW; varying float vS; ${NOISE3}
     float hatch(vec2 p, float ang, float gap, float w){ vec2 d = vec2(cos(ang), sin(ang)); float v = abs(fract(dot(p, d) / gap) - 0.5) * gap; return 1.0 - smoothstep(w * 0.5, w * 0.5 + 0.9, v); }
     void main(){
       float dis = dn(vW); if (dis < uDis * 1.1 - 0.05) discard;
@@ -335,6 +335,15 @@ const bodyMat = new THREE.ShaderMaterial({ uniforms: drawU, vertexShader: bodyVe
       float h = hatch(p, 2.3, 4.5, 0.7) * smoothstep(0.55, 0.8, dark) * broken;
       h = max(h, hatch(p, 0.8, 5.0, 0.6) * smoothstep(0.82, 0.97, dark) * step(0.35, vn(vW * 130.0 + 9.0)));
       vec3 c = mix(uBody, uChalk, clamp(contour * 0.85 + crest + fold + sil * 0.8 + h * 0.32, 0.0, 0.92));
+      if (uReal > 0.5) {                                                             // Halftone: the tissue lit as it is, the dots do the printing
+        vec3 L = normalize(vec3(-0.5, 0.75, 0.45)), H = normalize(L + vV);
+        float wrap = clamp((dot(n, L) + 0.25) / 1.25, 0.0, 1.0), fill = max(dot(n, normalize(vec3(0.6, -0.2, 0.7))), 0.0);
+        float deep = smoothstep(-0.35, 0.9, vS);                                     // the sulci sit in shadow, the gyral crowns catch the light
+        float tex = 0.9 + 0.2 * vn(vW * 90.0);
+        float spec = pow(max(dot(n, H), 0.0), 28.0) * 0.18 * (1.0 - deep);
+        float rim = pow(1.0 - facing, 3.0) * 0.22;
+        float lum = (0.05 + 0.72 * wrap + 0.14 * fill) * mix(1.0, 0.28, deep) * tex + spec + rim;
+        c = mix(uBody, uChalk, clamp(lum, 0.0, 1.0)); }
       float edge = (1.0 - smoothstep(0.0, 0.07, dis - (uDis * 1.1 - 0.05))) * step(0.001, uDis);
       gl_FragColor = vec4(c + uGlow * edge * 2.5, 1.0); }` });
 const bodyGroup = new THREE.Group(); scene.add(bodyGroup);
@@ -467,17 +476,17 @@ function paint() {
   [bloom.strength, bloom.radius, bloom.threshold] = T.bloom;
   document.body.dataset.theme = theme; $('#b-theme').textContent = T.label;
   inkShared.uFire.value.set(T.fire);
-  halftone.uniforms.uOn.value = T.dots ? 1 : 0; halftone.uniforms.uInk.value.set(T.chalk); halftone.uniforms.uNight.value.set(T.paper);
+  halftone.uniforms.uOn.value = T.dots ? 1 : 0; drawU.uReal.value = T.dots ? 1 : 0; halftone.uniforms.uInk.value.set(T.chalk); halftone.uniforms.uNight.value.set(T.paper);
   if (T.dots) { const r = document.body.style; r.setProperty('--ht-ink', T.chalk); r.setProperty('--ht-night', T.paper); r.setProperty('--ht-acc', T.glow); }
   renderSources();
 }
 
 // ── the sheet: laid paper, foxing, a darker rim; a few ink motes drift ───────
 const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-  uniforms: { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uAspect: { value: innerWidth / innerHeight } },
+  uniforms: { uReal: drawU.uReal, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uAspect: { value: innerWidth / innerHeight } },
   depthTest: false, depthWrite: false,
   vertexShader: `varying vec2 vN; void main(){ vN = position.xy; gl_Position = vec4(position.xy, 0.9999, 1.0); }`,
-  fragmentShader: `uniform vec3 uA, uB, uC; uniform float uAspect; varying vec2 vN;
+  fragmentShader: `uniform vec3 uA, uB, uC; uniform float uAspect, uReal; varying vec2 vN;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -491,6 +500,7 @@ const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderM
       vec3 c = uA + uC * (smudge * 0.12 + speck * 0.25) + uC * grid;
       c = mix(c, uB, rim * 0.8);
       c += (h(gl_FragCoord.xy) - 0.5) * 0.01;
+      if (uReal > 0.5) c = mix(uA, uB, rim * 0.6);                        // Halftone: plain night, no paper
       gl_FragColor = vec4(c, 1.0); }`,
 }));
 backdrop.frustumCulled = false; backdrop.renderOrder = -10; scene.add(backdrop);
@@ -555,7 +565,7 @@ function atomFrame(t, dt) {
 
 // ── the other plates, drawn in the same white ink: a vortex galaxy, a screw helix, a whirlpool horizon ──
 // each view owns a drawing that burns in when its neurons arrive and burns away when they leave
-const inkShared = { uBody: drawU.uBody, uChalk: drawU.uChalk, uGlow: drawU.uGlow, uFire: { value: new THREE.Color() }, uSpin: uniforms.uDiscSpin, uTime: uniforms.uTime, uLensE2: uniforms.uLensE2, uHole: uniforms.uHole, uCamW: { value: camera.position } };
+const inkShared = { uReal: drawU.uReal, uBody: drawU.uBody, uChalk: drawU.uChalk, uGlow: drawU.uGlow, uFire: { value: new THREE.Color() }, uSpin: uniforms.uDiscSpin, uTime: uniforms.uTime, uLensE2: uniforms.uLensE2, uHole: uniforms.uHole, uCamW: { value: camera.position } };
 const INK_GLSL = `${NOISE3}
   float hatch(vec2 p, float ang, float gap, float w){ vec2 d = vec2(cos(ang), sin(ang)); float v = abs(fract(dot(p, d) / gap) - 0.5) * gap; return 1.0 - smoothstep(w * 0.5, w * 0.5 + 0.9, v); }
   float lineAt(float g, float fw, float w){ float d = abs(fract(g + 0.5) - 0.5); return 1.0 - smoothstep(fw * w * 0.5, fw * (w * 0.5 + 1.0), d); }
@@ -573,7 +583,7 @@ function inkSolid(dis, o = {}) {
     uHatch: { value: o.hatch ?? 1 }, uLit: { value: o.lit || 0 }, uInk: { value: o.ink ?? 1 }, uGrid: { value: new THREE.Vector2(...(o.grid || [0, 0])) } };
   const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: solidVert, defines: { ...(o.inkOnly ? { INKONLY: 1 } : {}), ...(o.grid ? { GRID: 1 } : {}), ...(o.jet ? { JET: 1 } : {}) }, side: o.side || THREE.FrontSide,
     transparent: !!o.inkOnly, depthWrite: !o.inkOnly, blending: o.inkOnly ? THREE.AdditiveBlending : THREE.NormalBlending,
-    fragmentShader: `uniform vec3 uBody, uChalk, uGlow, uFire; uniform float uDis, uBand, uRings, uFill, uHatch, uLit, uInk, uTime; uniform vec2 uGrid; varying vec3 vN, vV, vW; varying vec2 vUv; ${INK_GLSL}
+    fragmentShader: `uniform vec3 uBody, uChalk, uGlow, uFire; uniform float uDis, uBand, uRings, uFill, uHatch, uLit, uInk, uTime, uReal; uniform vec2 uGrid; varying vec3 vN, vV, vW; varying vec2 vUv; ${INK_GLSL}
       void main(){
         float dis = dn(vW); if (dis < uDis * 1.1 - 0.05) discard;
         vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; float facing = abs(dot(n, normalize(vV)));
@@ -601,11 +611,17 @@ function inkSolid(dis, o = {}) {
           ink = (ln * 0.5 + sil * 0.25) * tip * uInk; ink += base * base * 0.15 * ln * uInk; }
       #endif
         float e = burn(dis, uDis);
+        float lum = 0.0;
+        if (uReal > 0.5) {                                                   // Halftone: a real lit body, no pen
+          vec3 L = normalize(vec3(-0.5, 0.75, 0.45)), H = normalize(L + normalize(vV));
+          float wrap = clamp((dot(n, L) + 0.2) / 1.2, 0.0, 1.0), spec = pow(max(dot(n, H), 0.0), 40.0) * 0.35;
+          lum = (0.05 + 0.8 * wrap) * (0.92 + 0.16 * vn(vW * 160.0)) + spec + pow(1.0 - facing, 3.0) * 0.18;
+          ink = pow(facing, 1.6) * 0.5 * uInk; }                             // a glowing bulge: brightest where it is thickest
       #ifdef INKONLY
         vec3 c = uChalk * ink * 0.85 + uGlow * e * 2.5 * clamp(ink * 3.0, 0.0, 1.0) + uFire * uLit;
         gl_FragColor = vec4(c, 1.0);
       #else
-        vec3 c = mix(uBody * uFill, uChalk, ink) + uGlow * e * 2.5 + uFire * uLit;
+        vec3 c = mix(uBody * uFill, uChalk, uReal > 0.5 ? clamp(lum, 0.0, 1.0) * uFill : ink) + uGlow * e * 2.5 + uFire * uLit;
         gl_FragColor = vec4(c, 1.0);
       #endif
       }` });
@@ -630,7 +646,7 @@ function inkDisc(dis, o = {}) {
     uInk: { value: o.ink ?? 1 }, uMode: { value: o.secondary ? -1 : 1 } };
   return new THREE.ShaderMaterial({ uniforms: u, vertexShader: discVert, defines: { [o.mode || 'SPIRAL']: 1 },
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    fragmentShader: `uniform vec3 uChalk, uGlow, uFire; uniform vec3 uCamW; uniform float uDis, uInner, uOuter, uArms, uWind, uStream, uLane, uCircles, uHot, uBands, uInk, uSpin, uMode; varying vec2 vP; varying vec3 vW, vWP, vVel; varying float vBehind; ${INK_GLSL}
+    fragmentShader: `uniform vec3 uChalk, uGlow, uFire; uniform vec3 uCamW; uniform float uReal, uDis, uInner, uOuter, uArms, uWind, uStream, uLane, uCircles, uHot, uBands, uInk, uSpin, uMode; varying vec2 vP; varying vec3 vW, vWP, vVel; varying float vBehind; ${INK_GLSL}
       void main(){
         float dis = dn(vW); if (dis < uDis * 1.1 - 0.05) discard;
         if (uMode < 0.0 && vBehind < 0.4) discard;                          // the second image is only the far side, seen under the hole
@@ -656,6 +672,13 @@ function inkDisc(dis, o = {}) {
         float cst = step(0.9 - 0.35 * core, hh(floor(vec3(vW.xy * 160.0, 3.0)))) * core;
         ink = (flow * 0.26 + rim * 0.3 + lh * 0.22 + stip * 0.32 + knot * 0.05 + cst * 0.22) * fade * (1.0 - smoothstep(1.2, 3.0, r) * 0.5);
         hot = uHot * exp(-r * r * 9.0) * smoothstep(0.0, 0.08, r + 0.04);
+        if (uReal > 0.5) {                                                   // Halftone: the galaxy as light, not strokes
+          float disk = exp(-r / 0.95), mott = 0.75 + 0.5 * vn(vec3(cos(f) * 3.0, sin(f) * 3.0, r * 6.0)) * vn(vW * 18.0);
+          float laneR = smoothstep(0.55, 0.95, 0.5 + 0.5 * cos(uArms * (f - uLane))) * smoothstep(0.3, 0.8, r) * (1.0 - smoothstep(2.2, 3.0, r));
+          float st = step(0.992, hh(floor(vec3(vW.xy * 140.0, 7.0)))) * (0.3 + arm) * smoothstep(0.4, 1.0, r);
+          float hii = step(0.9965, hh(floor(vec3(vW.xy * 90.0, 5.0)))) * smoothstep(0.55, 0.9, arm) * smoothstep(1.0, 1.6, r);   // pink nebulae strung on the arms
+          ink = (disk * (0.32 + 0.9 * arm) * mott * (1.0 - laneR * 0.75) + exp(-r * r * 5.0) * 0.55 + st * 0.35 + knot * 0.12) * fade;
+          hot = uHot * exp(-r * r * 9.0) + hii * 0.9 * fade; }
       #endif
       #ifdef WHIRL
         float u = pow(clamp((r - uInner) / (uOuter - uInner), 0.0, 1.0), 0.62) * uBands;
@@ -674,9 +697,16 @@ function inkDisc(dis, o = {}) {
         hot = uHot * near * near * fade * beam * (0.45 + 0.55 * bright);
         if (uMode < 0.0) { ink *= 0.55; hot *= 0.55; }
         float cd = length(uCamW - vWP), clear = smoothstep(0.04, 0.9, cd);      // up close the disc thins out around you, so the file and the far view stay clear
+        if (uReal > 0.5) {                                                   // Halftone: hot gas, brightest at the inner edge, sheared into streaks
+          float prof = pow(uInner / max(r, uInner), 2.3) * smoothstep(uInner, uInner + 0.05, r);
+          vec3 qs = vec3(cos(ph) * 3.0, sin(ph) * 3.0, r * 14.0);
+          float streak = 0.45 + 0.75 * vn(qs) * (0.6 + 0.4 * vn(qs * 2.3 + 9.0));
+          ink = prof * streak * streak * beam * fade * 0.6;
+          hot = uHot * prof * prof * beam * streak * fade * 1.4;
+          if (uMode < 0.0) { ink *= 0.55; hot *= 0.55; } }
         ink *= mix(0.15, 1.0, clear); hot *= clear * clear;
       #endif
-        if (uCircles > 0.5) {
+        if (uCircles > 0.5 && uReal < 0.5) {
           float c = 0.0;
           for (int k = 1; k <= 4; k++) { float Rk = uOuter * float(k) / 4.0;
             c += (1.0 - smoothstep(fr * 0.1, fr * 1.1, abs(r - Rk))) * step(0.5, fract(th * float(k * 18) / 6.2831853)) * 0.16; }
@@ -694,8 +724,8 @@ function inkDisc(dis, o = {}) {
 function inkLineMat(dis, alpha) {
   return new THREE.ShaderMaterial({ uniforms: { ...inkShared, uDis: dis, uA: { value: alpha } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform vec3 uChalk; uniform float uDis, uA; varying vec3 vW; ${NOISE3}
-      void main(){ if (dn(vW) < uDis * 1.1 - 0.05) discard; gl_FragColor = vec4(uChalk * uA, 1.0); }` });
+    fragmentShader: `uniform vec3 uChalk; uniform float uDis, uA, uReal; varying vec3 vW; ${NOISE3}
+      void main(){ if (dn(vW) < uDis * 1.1 - 0.05 || uReal > 0.5) discard; gl_FragColor = vec4(uChalk * uA, 1.0); }` });
 }
 function circlePts(R, n, map) { const out = []; for (let j = 0; j < n; j++) { const a0 = j / n * 6.2831853, a1 = (j + 0.5) / n * 6.2831853; out.push(...map(Math.cos(a0) * R, Math.sin(a0) * R), ...map(Math.cos(a1) * R, Math.sin(a1) * R)); } return out; }
 const plates = {};
