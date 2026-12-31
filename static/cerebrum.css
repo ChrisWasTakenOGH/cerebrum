@@ -1,8 +1,6 @@
 /* Cerebrum HUD: hairlines, mono caps, bone text, ember accent. Theme colours come from body[data-theme]. */
 :root { --bone: #efede7; --dim: rgba(239,237,231,.55); --faint: rgba(239,237,231,.28); --hair: rgba(239,237,231,.14);
         --ember: #d97757; --acc: #9cc7ff; --bg: #03060a; --mono: "Noto Sans Mono", "DejaVu Sans Mono", monospace; --serif: "Noto Serif", serif; }
-body[data-theme="ember"] { --acc: #ffb08f; --bg: #0a0605; }
-body[data-theme="ink"]   { --acc: #c9a878; --bg: #110d09; --bone: #ece0c8; --dim: rgba(236,224,200,.6); --hair: rgba(236,224,200,.18); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--bone); font-family: var(--mono); user-select: none; }
 #gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
@@ -11,10 +9,6 @@ button:hover { color: var(--bone); border-color: var(--acc); }
 button.on { color: var(--bone); border-color: var(--ember); box-shadow: inset 0 -1px 0 var(--ember); }
 h2 { font-size: 9px; letter-spacing: .38em; color: var(--ember); font-weight: 400; margin: 22px 0 8px; }
 
-#codex { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 1.2s; }
-#codex * { fill: none; stroke: rgba(201,168,120,.30); stroke-width: 1.2; }
-#codex .thin { stroke-width: .6; stroke-dasharray: 4 6; } #codex .hair { stroke-width: .5; stroke: rgba(201,168,120,.16); } #codex .dot { fill: rgba(217,119,87,.7); stroke: none; }
-body[data-theme="ink"] #codex { opacity: 1; }
 
 #labels { position: fixed; inset: 0; pointer-events: none; }
 #leaders { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -48,8 +42,6 @@ body[data-theme="ink"] #codex { opacity: 1; }
 @keyframes in { from { opacity: 0; transform: translateX(14px); } }
 .legend { margin-top: 12px; font-size: 9px; letter-spacing: .16em; color: var(--faint); }
 .legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 4px 0 10px; vertical-align: -1px; }
-.op-read { background: #9fe8ff; color: #9fe8ff; } .op-write { background: #ffb08f; color: #ffb08f; } .op-create { background: #fff3b0; color: #fff3b0; }
-.op-delete { background: #ff5a5a; color: #ff5a5a; } .op-tool { background: #d97757; color: #d97757; } .op-net { background: #7fe0d0; color: #7fe0d0; } .op-disk { background: #b9a6ff; color: #b9a6ff; }
 
 #hud-bottom { position: fixed; left: 44px; right: 44px; bottom: 30px; display: flex; justify-content: space-between; align-items: flex-end; }
 #views { display: flex; gap: 6px; } #views button { border: none; background: none; border-bottom: 1px solid transparent; padding: 6px 10px; }
@@ -90,12 +82,9 @@ body[data-theme="ink"] #codex { opacity: 1; }
 /* ── Renaissance folio: ink on paper, with a thin terminal layer ─────────── */
 :root { --bone: #2a1b0c; --dim: rgba(42,27,12,.66); --faint: rgba(42,27,12,.38); --hair: rgba(60,38,16,.24);
         --ember: #a8381a; --acc: #5a3c1c; --bg: #e9dcbf; --panel: rgba(241,231,208,.94); --term: #1c140c; --termtx: #e9b97a; }
-body[data-theme="sanguigna"] { --bone: #4a1a08; --dim: rgba(74,26,8,.66); --faint: rgba(74,26,8,.4); --hair: rgba(110,40,14,.26); --ember: #2a1608; --acc: #7e2c12; --bg: #ecd8bb; --panel: rgba(243,228,206,.94); }
-body[data-theme="azzurra"] { --bone: #10161c; --dim: rgba(16,22,28,.7); --faint: rgba(16,22,28,.42); --hair: rgba(16,22,28,.28); --ember: #f6efe0; --acc: #1c2630; --bg: #9aa5ad; --panel: rgba(170,180,188,.94); }
 #hud-left h1 { font-style: italic; letter-spacing: .28em; }
 button { background: rgba(233,220,191,.55); color: var(--dim); }
 button:hover { color: var(--bone); border-color: var(--ember); }
-#codex { opacity: .9 !important; } #codex * { stroke: rgba(70,44,18,.22); } #codex .hair { stroke: rgba(70,44,18,.12); } #codex .dot { fill: var(--ember); }
 .lab { color: var(--bone); text-shadow: 0 0 6px var(--bg), 0 0 2px var(--bg); font-family: var(--serif); font-style: italic; letter-spacing: .04em; font-size: 13px; }
 .lab small { font-family: var(--mono); font-style: normal; letter-spacing: .18em; }
 .lab.core { color: var(--ember); font-family: var(--mono); font-style: normal; letter-spacing: .34em; font-size: 11px; }
@@ -106,13 +95,8 @@ button:hover { color: var(--bone); border-color: var(--ember); }
 #results li:hover, #entries li:hover { background: rgba(168,56,26,.1); }
 #entries li { border-bottom: 1px solid var(--hair); }
 #boot { background: var(--bg); }
-.op-read { background: #2f4f6e; color: #2f4f6e; } .op-write { background: #a8381a; color: #a8381a; } .op-create { background: #8a6a12; color: #8a6a12; }
-.op-delete { background: #5a0a0a; color: #5a0a0a; } .op-tool { background: #c0501e; color: #c0501e; } .op-net { background: #2e6a5a; color: #2e6a5a; }
 #reticle { width: 34px; height: 34px; margin: -18px 0 0 -18px; border-color: var(--ember); box-shadow: none; }
 #reticle::before { top: -12px; height: 58px; } #reticle::after { left: -12px; width: 58px; }
-.mirror { position: fixed; pointer-events: none; font-family: var(--serif); font-style: italic; color: rgba(60,38,16,.34); font-size: 17px; transform: scaleX(-1); white-space: nowrap; }
-.mirror.m1 { left: 8%; bottom: 13%; transform: scaleX(-1) rotate(-3deg); } .mirror.m2 { right: 9%; bottom: 9%; transform: scaleX(-1) rotate(2deg); font-size: 14px; }
-.mirror.m3 { left: 38%; top: 5%; font-size: 13px; letter-spacing: .08em; }
 
 /* inspection plate */
 #plate { position: fixed; right: 44px; top: 90px; bottom: 90px; width: 46vw; display: flex; flex-direction: column; background: var(--panel);
@@ -140,23 +124,31 @@ button:hover { color: var(--bone); border-color: var(--ember); }
 /* ── dark tinted paper: chalk drawing, light for the neurons ─────────────── */
 :root { --bone: #efe4cc; --dim: rgba(239,228,204,.6); --faint: rgba(239,228,204,.32); --hair: rgba(239,228,204,.16);
         --ember: #e08a5a; --acc: #d8b888; --bg: #15110c; --panel: rgba(24,18,12,.93); --term: #0b0806; --termtx: #f0b878; }
-body[data-theme="sanguigna"] { --bone: #f4d2bc; --dim: rgba(244,210,188,.6); --faint: rgba(244,210,188,.32); --hair: rgba(244,210,188,.16); --ember: #ff9a6a; --acc: #e8845a; --bg: #1a0d08; --panel: rgba(30,15,9,.93); }
-body[data-theme="azzurra"] { --bone: #e4ecf4; --dim: rgba(228,236,244,.6); --faint: rgba(228,236,244,.32); --hair: rgba(228,236,244,.16); --ember: #ffb08f; --acc: #9fc8f0; --bg: #0b121a; --panel: rgba(12,20,28,.93); }
 button { background: rgba(20,15,10,.55); color: var(--dim); }
-#codex * { stroke: rgba(232,220,192,.13); } #codex .hair { stroke: rgba(232,220,192,.07); }
 .lab { text-shadow: 0 0 8px #000, 0 0 2px #000; }
 #leaders line { stroke: rgba(232,220,192,.3); }
-.mirror { color: rgba(232,220,192,.16); }
-.op-read { background: #9fe8ff; color: #9fe8ff; } .op-write { background: #ffb08f; color: #ffb08f; } .op-create { background: #fff3b0; color: #fff3b0; }
-.op-delete { background: #ff5a5a; color: #ff5a5a; } .op-tool { background: #ff9466; color: #ff9466; } .op-net { background: #7fe0d0; color: #7fe0d0; }
 #plate { width: 38vw; box-shadow: 0 0 0 1px rgba(232,220,192,.06), 0 18px 70px rgba(0,0,0,.6); }
 .pl-view { background: rgba(0,0,0,.25); }
 .pl-term { border-left-color: var(--ember); }
 body.inspecting #codex, body.inspecting .mirror { opacity: 0 !important; transition: opacity .8s; }
 
 /* ── halftone: the rice's look. Colours from the page (?ink, ?night, ?accent), set by paint() ── */
-body[data-theme="halftone"] { --bone: var(--ht-ink, #e8e2d4); --dim: color-mix(in srgb, var(--bone) 60%, transparent); --faint: color-mix(in srgb, var(--bone) 32%, transparent);
+body { --bone: var(--ht-ink, #e8e2d4); --dim: color-mix(in srgb, var(--bone) 60%, transparent); --faint: color-mix(in srgb, var(--bone) 32%, transparent);
   --hair: color-mix(in srgb, var(--bone) 16%, transparent); --ember: var(--ht-acc, #e0453a); --acc: var(--ht-acc, #e0453a);
   --bg: var(--ht-night, #0b0b0c); --panel: color-mix(in srgb, var(--bg) 94%, transparent); --term: #070707; --termtx: var(--bone); }
-body[data-theme="halftone"] button { background: color-mix(in srgb, var(--bg) 70%, transparent); border-radius: 0; border-style: dotted; }
-body[data-theme="halftone"] #codex, body[data-theme="halftone"] .mirror { opacity: 0 !important; }
+body button { background: color-mix(in srgb, var(--bg) 70%, transparent); border-radius: 0; border-style: dotted; }
+
+
+/* one look, the rice's type: JetBrains Mono for all text, Saira Extra Condensed ExtraLight for the title and big numbers */
+@font-face { font-family: "Saira XC"; src: url("fonts/SairaExtraCondensed-ExtraLight.ttf"); font-weight: 200; }
+:root { --mono: "JetBrainsMono Nerd Font", "JetBrains Mono", "Noto Sans Mono", monospace; --serif: var(--mono); --title: "Saira XC", "Saira Extra Condensed", sans-serif; }
+* { font-style: normal !important; }
+#hud-left h1, #boot div { font-family: var(--title); font-weight: 200; letter-spacing: .18em; color: var(--bone); }
+#hud-left h1 { font-size: 46px; line-height: 1; }
+#hud-left h1::after, #boot div::after { content: '.'; color: var(--acc); }
+#hud-left .sub { color: var(--dim); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; margin-top: 8px; }
+h2, #rate, #sources li em, .legend, .pl-k, #card .k, .lab.core { color: var(--acc) !important; }
+#feed-list li { grid-template-columns: 70px 1fr; }
+#feed-list li .t { color: var(--faint); }
+.op-read { background: var(--op-read); } .op-write { background: var(--op-write); } .op-create { background: var(--op-create); }
+.op-delete { background: var(--op-delete); } .op-tool { background: var(--op-tool); } .op-net { background: var(--op-net); } .op-disk { background: var(--op-disk); }

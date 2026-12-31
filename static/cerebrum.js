@@ -19,30 +19,25 @@ const LOCAL = new Set();               // sources this server can open and previ
 const SPARE = 30000;                       // room for files created while we watch
 
 // ── themes ───────────────────────────────────────────────────────────────────
-// the look: a Leonardo study on dark tinted paper. Chalk contours and hatching draw the brain; the neurons are light.
+// one look: everything is a dot on night, every file its own dot. A theme only changes the inks.
+// The ranks: the biggest source is the tissue (ink), the next is the accent, the rest are mixes of the two.
+const _c = h => new THREE.Color(h), _mix = (a, b, t) => '#' + _c(a).lerp(_c(b), t).getHexString();
+function mkTheme(label, ink, night, acc) {
+  return { label, paper: night, edge: _mix(night, '#000000', 0.6), stain: night, body: _mix(night, ink, 0.03), chalk: ink, shade: night,
+    hot: '#ffffff', glow: acc, fire: acc, speck: ink, bloom: [0.35, 0.3, 0.92], dots: true,
+    pal: [_mix(ink, night, 0.18), acc, _mix(ink, acc, 0.5), _mix(acc, '#ffffff', 0.45), ink, _mix(acc, night, 0.3), _mix(ink, acc, 0.25), _mix(acc, ink, 0.7)] };
+}
 const THEMES = {
-  carbone:   { label: 'CARBONE', paper: '#0e0d0c', edge: '#030303', stain: '#3a3734', body: '#0f0e0d', chalk: '#ece6da', shade: '#070707',
-    hot: '#fff4e0', glow: '#ff9a5a', fire: '#ffb070', speck: '#f0e2c4', bloom: [1.15, 0.5, 0.86],
-    pal: ['#f2e6cc','#e0c89a','#c8b08a','#c8b0ff','#9fe0c8','#ff9466','#a8ccff','#ffb0b0'] },
-  sanguigna: { label: 'SANGVIGNA', paper: '#100a08', edge: '#030202', stain: '#3a2620', body: '#120b09', chalk: '#ee9a76', shade: '#060303',
-    hot: '#fff0e0', glow: '#ffb080', fire: '#ffd0a0', speck: '#ffb894', bloom: [1.15, 0.5, 0.86],
-    pal: ['#ffc8a8','#ffa070','#e0906a','#ffb0b0','#ffd8a0','#fff0d0','#f0a0c0','#d0a080'] },
-  azzurra:   { label: 'CARTA AZZVRRA', paper: '#090d12', edge: '#020305', stain: '#28323c', body: '#0a0f14', chalk: '#e2eaf2', shade: '#030507',
-    hot: '#ffffff', glow: '#ffb08f', fire: '#9fe0ff', speck: '#cfe4ff', bloom: [1.15, 0.5, 0.86],
-    pal: ['#d8ecff','#a8ccff','#98b6e0','#c8c0ff','#9ff0e0','#ffb08f','#e0d0ff','#b0e0ff'] },
-  // the Halftone rice's look: everything printed as dots on a night ground (the pass below); bone ink, one accent for activity.
-  // ?ink=RRGGBB&night=RRGGBB&accent=RRGGBB take the colours of whatever the desktop is wearing.
-  halftone:  { label: 'HALFTONE', paper: '#0b0b0c', edge: '#040404', stain: '#1a1a1c', body: '#0d0d0e', chalk: '#e8e2d4', shade: '#060606',
-    hot: '#ffffff', glow: '#e0453a', fire: '#ff6a50', speck: '#e8e2d4', bloom: [0.55, 0.35, 0.85], dots: true,
-    pal: ['#e8e2d4','#cfc8b8','#b3ac9c','#968f80','#e0453a','#f4efe4','#7d776a','#dad3c3'] },
+  halftone: mkTheme('BONE', '#e8e2d4', '#0b0b0c', '#e0453a'),
+  ember:    mkTheme('EMBER', '#f2d6b3', '#0c0806', '#ff7a32'),
+  glacier:  mkTheme('GLACIER', '#dde8f2', '#06090d', '#4fc3ff'),
+  ash:      mkTheme('ASH', '#d6d6d6', '#080808', '#f4f4f4'),
 };
-{ const qs = new URLSearchParams(location.search), hex = k => /^[0-9a-fA-F]{6}$/.test(qs.get(k) || '') ? '#' + qs.get(k) : null, H = THEMES.halftone;
-  if (hex('ink')) H.chalk = H.speck = H.pal[0] = hex('ink');
-  if (hex('night')) H.paper = H.body = hex('night');
-  if (hex('accent')) H.glow = H.fire = H.pal[4] = hex('accent'); }
-const THEME_ORDER = ['carbone', 'sanguigna', 'azzurra', 'halftone'];
-let theme = localStorage.getItem('cerebrum.theme') || 'carbone';
-if (!THEMES[theme]) theme = 'carbone';
+{ const qs = new URLSearchParams(location.search), hex = k => /^[0-9a-fA-F]{6}$/.test(qs.get(k) || '') ? '#' + qs.get(k) : null;
+  if (hex('ink') || hex('night') || hex('accent')) { const H = THEMES.halftone; THEMES.halftone = mkTheme('DESKTOP', hex('ink') || H.chalk, hex('night') || H.paper, hex('accent') || H.glow); } }
+const THEME_ORDER = Object.keys(THEMES);
+let theme = localStorage.getItem('cerebrum.theme') || 'halftone';
+if (!THEMES[theme]) theme = 'halftone';
 const OPC = { read: '#9fe8ff', write: '#ffb08f', create: '#fff3b0', move: '#fff3b0', delete: '#ff5a5a', tool: '#ff9466', think: '#ff9466', net: '#7fe0d0', disk: '#c9b6ff', overflow: '#ff5a5a' };
 
 // ── renderer ─────────────────────────────────────────────────────────────────
@@ -96,6 +91,7 @@ const halftone = new ShaderPass({        // the Halftone theme: the frame printe
       gl_FragColor = vec4(mix(texture2D(tDiffuse, vUv).rgb, o, uOn), 1.);
     }`,
 });
+halftone.enabled = false;            // (kept for reference: a frame-wide dot screen smears the files together)
 composer.addPass(halftone);
 const dotRes = () => { const pr = renderer.getPixelRatio(); halftone.uniforms.uRes.value.set(innerWidth * pr, innerHeight * pr); halftone.uniforms.uCell.value = Math.round(3.5 * pr); };
 dotRes();
@@ -128,7 +124,7 @@ let N = 0, CAP = 0;          // files in use, buffer capacity
 let fSrc, fSize, fMtime, fPath, fTop, keyMap = new Map();
 const srcIndex = id => sources.findIndex(s => s.id === id);
 let ORDER = [];                        // the config's source order (from /api/index)
-const srcCol = (T, s) => s.color || T.pal[Math.max(0, sources.indexOf(s)) % T.pal.length];
+const srcCol = (T, s) => s.color || T.pal[Math.max(0, [...sources].sort((a, b) => b.count - a.count).indexOf(s)) % T.pal.length];
 const REGION_OF = () => 'CX';   // one cortex: no cerebellum or brainstem
 
 function ingestIndex(json) {
@@ -343,7 +339,7 @@ const bodyMat = new THREE.ShaderMaterial({ uniforms: drawU, vertexShader: bodyVe
         float spec = pow(max(dot(n, H), 0.0), 28.0) * 0.18 * (1.0 - deep);
         float rim = pow(1.0 - facing, 3.0) * 0.22;
         float lum = (0.05 + 0.72 * wrap + 0.14 * fill) * mix(1.0, 0.28, deep) * tex + spec + rim;
-        c = mix(uBody, uChalk, clamp(lum, 0.0, 1.0)); }
+        c = mix(uBody, uChalk, clamp(lum, 0.0, 1.0) * 0.012); }   // linear light: this is a faint form under the files, nearly night
       float edge = (1.0 - smoothstep(0.0, 0.07, dis - (uDis * 1.1 - 0.05))) * step(0.001, uDis);
       gl_FragColor = vec4(c + uGlow * edge * 2.5, 1.0); }` });
 const bodyGroup = new THREE.Group(); scene.add(bodyGroup);
@@ -374,12 +370,12 @@ let spinRate = 0, followPrev = null;
 const uniforms = {
   uTime: { value: 0 }, uMix: { value: 1 }, uScale: { value: innerHeight * 0.0052 }, uSpin: { value: 0 }, uSplit: { value: 0 },
   uGrow: { value: 2 }, uSelOn: { value: 0 }, uFlat: { value: 1 }, uHot: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
-  uFocus: { value: 5 }, uHover: { value: -1 }, uPickMin: { value: 4 }, uDim: { value: 0.3 }, uLensE2: { value: 0 }, uHole: { value: new THREE.Vector3() }, uDiscSpin: { value: 0 }, uTilt: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(SING_Q)) },
+  uFocus: { value: 5 }, uHover: { value: -1 }, uPickMin: { value: 4 }, uDim: { value: 0.3 }, uLod: { value: 1.7 }, uCore: { value: 0 }, uLensE2: { value: 0 }, uHole: { value: new THREE.Vector3() }, uDiscSpin: { value: 0 }, uTilt: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(SING_Q)) },
 };
 const VERT = /* glsl */`
   attribute vec3 aTarget; attribute vec3 aColor; attribute float aHeat; attribute float aSize; attribute float aRand;
-  attribute float aBirth; attribute float aSel; attribute vec3 aSplit;
-  uniform float uTime, uMix, uScale, uSpin, uSplit, uGrow, uSelOn, uFlat, uFocus, uHover, uPickMin, uDim, uLensE2; uniform vec3 uHot, uGlow, uHole; uniform mat3 uTilt;
+  attribute float aBirth; attribute float aSel; attribute vec3 aSplit; attribute vec3 aNrm;
+  uniform float uTime, uMix, uScale, uSpin, uSplit, uGrow, uSelOn, uFlat, uFocus, uHover, uPickMin, uDim, uLensE2, uLod, uCore; uniform vec3 uHot, uGlow, uHole; uniform mat3 uTilt;
   vec3 lensV(vec3 P, float E2, vec3 H, float mode){            // gravitational lensing, thin-lens, in view space
     float behind = H.z - P.z, k = E2 * smoothstep(0.0, 0.8, behind);
     if (k <= 0.0 || H.z > -0.05 || P.z > -0.01) return P;
@@ -398,20 +394,29 @@ const VERT = /* glsl */`
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     if (uLensE2 > 0.0) mv.xyz = lensV(mv.xyz, uLensE2, uHole, 1.0);
     float hov = step(abs(float(gl_VertexID) - uHover), 0.5);
+    float core = mix(1.0, clamp(dot(p, p) * 0.9, 0.03, 1.0), uCore);      // a galaxy's heart holds a tenth of the files: show it thinned, as light, not a white-out
+    float keep = step(aRand, pow(uLod / max(-mv.z, 0.01), 2.0) * core);     // far away a spread of files, every one of them as you come close
+    keep = max(keep, max(hov, aSel * uSelOn));
 #ifdef PICK
     float id = float(gl_VertexID) + 1.0;
     vCol = vec3(mod(id, 256.0), mod(floor(id / 256.0), 256.0), floor(id / 65536.0)) / 255.0; vA = born;
-    gl_PointSize = max(aSize * uScale / -mv.z, uPickMin) * born;
+    gl_PointSize = max(aSize * uScale / -mv.z, uPickMin) * born * keep;
 #else
     float dt = max(uTime - aHeat, 0.0);
     float flash = exp(-dt * 2.4) * 1.4 + exp(-dt / 14.0) * 0.3;
     float justBorn = smoothstep(0.03, 0.0, uGrow - aBirth) * born;
     float sel = mix(1.0, mix(0.12, 2.6, aSel), uSelOn);
     float tw = 0.7 + 0.3 * sin(uTime * 1.3 + aRand * 50.0);
-    float tone = mix(1.0, uDim, uFlat);                   // on the drawing the files are a soft glimmer; elsewhere they are the stars
-    vCol = (aColor * tw * tone * df(-mv.z) + uHot * (flash + justBorn * 2.0) + hov * 3.0) * sel;
+    float lit = 1.0;                                       // on the cortex every file is a dot of the tissue, lit by the surface it sits on
+    if (uFlat > 0.001) { vec3 n = normalize(mat3(modelMatrix) * aNrm), wp = (modelMatrix * vec4(p, 1.0)).xyz, V = normalize(cameraPosition - wp);
+      float wrap = clamp((dot(n, normalize(vec3(-0.5, 0.75, 0.45))) + 0.3) / 1.3, 0.0, 1.0), rim = pow(1.0 - abs(dot(n, V)), 2.5);
+      lit = mix(1.0, 0.1 + 1.05 * wrap * wrap + 0.3 * rim, uFlat); }
+    float tone = lit * 0.95;
+    vCol = (aColor * tw * tone * df(-mv.z) + uHot * (flash + justBorn * 0.5) + hov * 3.0) * sel;
     vA = born;
-    gl_PointSize = min(aSize * uScale * (1.0 + flash * 1.5 + aSel * uSelOn * 1.4 + justBorn * 3.0 + hov * 4.0) / -mv.z, 46.0) * born;
+    keep = max(keep, step(0.05, flash));                 // a file that acts always shows
+    float base = clamp(aSize * uScale * 1.25 / -mv.z, 1.4, 7.0);
+    gl_PointSize = min(base * (1.0 + flash * 1.5 + aSel * uSelOn * 1.4 + justBorn * 0.8 + hov * 4.0), 46.0) * born * keep;
     vA *= smoothstep(0.006, 0.03, -mv.z);
 #endif
     gl_Position = projectionMatrix * mv;
@@ -422,7 +427,7 @@ const FRAG = /* glsl */`
 #ifdef PICK
     if (vA < 0.5) discard; gl_FragColor = vec4(vCol, 1.0);
 #else
-    float a = exp(-r * 3.2) * vA; gl_FragColor = vec4(vCol * a, a);
+    float a = (1.0 - smoothstep(0.35, 1.0, r)) * vA; gl_FragColor = vec4(vCol * a, a);   // a crisp dot, not a glow: every file stays itself
 #endif
   }`;
 
@@ -439,7 +444,7 @@ function buildCloud() {
   const mk = (name, size, arr) => { attrs[name] = new THREE.BufferAttribute(arr || new Float32Array(M * size), size); geom.setAttribute(name, attrs[name]); return attrs[name].array; };
   mk('position', 3, cur.slice(0, M * 3)); mk('aTarget', 3, cur.slice(0, M * 3));
   mk('aColor', 3); const heat = mk('aHeat', 1), size = mk('aSize', 1), rand = mk('aRand', 1), birth = mk('aBirth', 1), split = mk('aSplit', 3);
-  mk('aSel', 1);
+  mk('aSel', 1); mk('aNrm', 3, NRM.slice(0, M * 3));
   const r = rng(3);
   const byMtime = Array.from({ length: N }, (_, i) => i).sort((a, b) => fMtime[a] - fMtime[b]);
   byMtime.forEach((i, k) => birth[i] = k / Math.max(N, 1));
@@ -476,8 +481,11 @@ function paint() {
   [bloom.strength, bloom.radius, bloom.threshold] = T.bloom;
   document.body.dataset.theme = theme; $('#b-theme').textContent = T.label;
   inkShared.uFire.value.set(T.fire);
-  halftone.uniforms.uOn.value = T.dots ? 1 : 0; drawU.uReal.value = T.dots ? 1 : 0; halftone.uniforms.uInk.value.set(T.chalk); halftone.uniforms.uNight.value.set(T.paper);
+  halftone.uniforms.uOn.value = 0; drawU.uReal.value = 1; halftone.uniforms.uInk.value.set(T.chalk); halftone.uniforms.uNight.value.set(T.paper);
   if (T.dots) { const r = document.body.style; r.setProperty('--ht-ink', T.chalk); r.setProperty('--ht-night', T.paper); r.setProperty('--ht-acc', T.glow); }
+  { const k = T.chalk, a = T.glow, n = T.paper;     // the actions in the theme's two inks: reads are ink, changes are the accent
+    Object.assign(OPC, { read: k, write: a, create: _mix(a, '#ffffff', 0.45), move: _mix(k, n, 0.3), delete: a, tool: _mix(a, k, 0.35), think: _mix(a, k, 0.35), net: _mix(k, n, 0.45), disk: _mix(k, a, 0.3), overflow: a });
+    const r = document.body.style; for (const o in OPC) r.setProperty('--op-' + o, OPC[o]); try { renderFeed(); } catch (e) {} }
   renderSources();
 }
 
@@ -520,7 +528,7 @@ const dust = (() => {
       void main(){ vec3 p = position; float t = uTime * (0.03 + aRand * 0.04);
         p += vec3(sin(t + aRand * 40.0), sin(t * 0.7 + aRand * 20.0) * 0.5, cos(t * 0.9 + aRand * 30.0)) * 0.12;
         vec4 mv = modelViewMatrix * vec4(p, 1.0); vA = (0.15 + 0.5 * aRand) * 0.5;
-        gl_PointSize = (0.5 + aRand * 0.8) * uScale * 1.2 / -mv.z; gl_Position = projectionMatrix * mv; }`,
+        gl_PointSize = min((0.5 + aRand * 0.8) * uScale * 1.2 / -mv.z, 3.0); vA *= smoothstep(0.4, 1.2, -mv.z); gl_Position = projectionMatrix * mv; }`,   // a mote passing the lens must not become a cloud
     fragmentShader: `uniform vec3 uCol; varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d) * 4.0; if (r > 1.0) discard;
         float a = exp(-r * 4.0) * vA * 0.5; gl_FragColor = vec4(uCol * a, a); }`,
   });
@@ -539,8 +547,8 @@ const atomU = { uTime: uniforms.uTime, uCol: { value: new THREE.Color() }, uChal
       gl_FragColor = vec4((vec3(1.0) * core + uCol * (glow + shell)) * uOn, 1.0); }` })));
   const ringMat = new THREE.ShaderMaterial({ uniforms: atomU, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute float aT; varying float vT; void main(){ vT = aT; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform vec3 uChalk; uniform float uOn, uTime; varying float vT; void main(){ float tick = step(0.86, fract(vT * 48.0)) * 0.5;
-      float a = (0.38 + tick) * uOn; gl_FragColor = vec4(uChalk * a, a); }` });
+    fragmentShader: `uniform vec3 uChalk; uniform float uOn, uTime; varying float vT; void main(){ if (fract(vT * 144.0 - uTime * 0.6) > 0.32) discard;   // orbits as dots
+      float a = 0.75 * uOn; gl_FragColor = vec4(uChalk * a, a); }` });
   const S = 256;
   [[0.0021, 0.4, 0.1], [0.0029, -0.9, 0.7], [0.0037, 1.3, -0.5]].forEach(([R, rx, rz], k) => {
     const p = new Float32Array(S * 3), t = new Float32Array(S);
@@ -616,7 +624,7 @@ function inkSolid(dis, o = {}) {
           vec3 L = normalize(vec3(-0.5, 0.75, 0.45)), H = normalize(L + normalize(vV));
           float wrap = clamp((dot(n, L) + 0.2) / 1.2, 0.0, 1.0), spec = pow(max(dot(n, H), 0.0), 40.0) * 0.35;
           lum = (0.05 + 0.8 * wrap) * (0.92 + 0.16 * vn(vW * 160.0)) + spec + pow(1.0 - facing, 3.0) * 0.18;
-          ink = pow(facing, 1.6) * 0.5 * uInk; }                             // a glowing bulge: brightest where it is thickest
+          ink = pow(facing, 1.6) * 0.16 * uInk; }                             // a glowing bulge: brightest where it is thickest
       #ifdef INKONLY
         vec3 c = uChalk * ink * 0.85 + uGlow * e * 2.5 * clamp(ink * 3.0, 0.0, 1.0) + uFire * uLit;
         gl_FragColor = vec4(c, 1.0);
@@ -677,8 +685,8 @@ function inkDisc(dis, o = {}) {
           float laneR = smoothstep(0.55, 0.95, 0.5 + 0.5 * cos(uArms * (f - uLane))) * smoothstep(0.3, 0.8, r) * (1.0 - smoothstep(2.2, 3.0, r));
           float st = step(0.992, hh(floor(vec3(vW.xy * 140.0, 7.0)))) * (0.3 + arm) * smoothstep(0.4, 1.0, r);
           float hii = step(0.9965, hh(floor(vec3(vW.xy * 90.0, 5.0)))) * smoothstep(0.55, 0.9, arm) * smoothstep(1.0, 1.6, r);   // pink nebulae strung on the arms
-          ink = (disk * (0.32 + 0.9 * arm) * mott * (1.0 - laneR * 0.75) + exp(-r * r * 5.0) * 0.55 + st * 0.35 + knot * 0.12) * fade;
-          hot = uHot * exp(-r * r * 9.0) + hii * 0.9 * fade; }
+          ink = (disk * (0.32 + 0.9 * arm) * mott * (1.0 - laneR * 0.75) + exp(-r * r * 5.0) * 0.55 + st * 0.35 + knot * 0.12) * fade * 0.22;
+          hot = uHot * exp(-r * r * 9.0) * 0.25 + hii * 0.9 * fade; }
       #endif
       #ifdef WHIRL
         float u = pow(clamp((r - uInner) / (uOuter - uInner), 0.0, 1.0), 0.62) * uBands;
@@ -701,7 +709,7 @@ function inkDisc(dis, o = {}) {
           float prof = pow(uInner / max(r, uInner), 2.3) * smoothstep(uInner, uInner + 0.05, r);
           vec3 qs = vec3(cos(ph) * 3.0, sin(ph) * 3.0, r * 14.0);
           float streak = 0.45 + 0.75 * vn(qs) * (0.6 + 0.4 * vn(qs * 2.3 + 9.0));
-          ink = prof * streak * streak * beam * fade * 0.6;
+          ink = prof * streak * streak * beam * fade * 0.4;
           hot = uHot * prof * prof * beam * streak * fade * 1.4;
           if (uMode < 0.0) { ink *= 0.55; hot *= 0.55; } }
         ink *= mix(0.15, 1.0, clear); hot *= clear * clear;
@@ -919,7 +927,7 @@ function obstacles() {
   const now = performance.now();
   if (now - obsAt < 300) return obsCache;
   obsAt = now; obsCache = [];
-  for (const sel of ['#hud-left', '#hud-top', '#feed', '#hud-bottom', '#results', '#plate', '#browser', '#tip', '.mirror']) {
+  for (const sel of ['#hud-left', '#hud-top', '#feed', '#hud-bottom', '#results', '#plate', '#browser', '#tip']) {
     for (const el of document.querySelectorAll(sel)) {
       if (el.hidden || el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;
       const r = el.getBoundingClientRect();
@@ -1066,8 +1074,7 @@ function scheduleReload() { clearTimeout(reloadTimer); reloadTimer = setTimeout(
 function renderFeed() {
   $('#feed-list').innerHTML = feed.map(e => {
     const op = e.o === 'think' ? 'thinks' : e.o;
-    const text = e.l && e.a === 'agent' ? e.l : (e.p || e.l || '');
-    return `<li><span class="t">${hhmmss(e.t)}</span><span class="o" style="color:${OPC[e.o] || '#fff'}">${op.toUpperCase()}</span><span class="p">‎${escapeHtml(text)}‎</span></li>`;
+    return `<li><span class="t">${hhmmss(e.t)}</span><span class="o" style="color:${OPC[e.o] || '#fff'}">${op.toUpperCase()}</span></li>`;   // the action only, no paths
   }).join('');
 }
 setInterval(() => {
@@ -1186,7 +1193,7 @@ canvas.addEventListener('pointerup', e => {
     flyTo(n.p, 1.0); if (info) browse(info.si, info.dir);
   }
 });
-const REGNAME = ['LEFT HEMISPHERE', 'RIGHT HEMISPHERE', 'CEREBELLVM', 'BRAINSTEM'];
+const REGNAME = ['LEFT HEMISPHERE', 'RIGHT HEMISPHERE', 'CEREBELLUM', 'BRAINSTEM'];
 function select(i) {
   cardIdx = i; plateOpen = true;
   if (!plateBack) plateBack = { p: camera.position.clone(), t: controls.target.clone() };
@@ -1325,6 +1332,7 @@ function frame(ts) {
   } else followPrev = null;
   const target = morph ? morph.v : view;
   uniforms.uFlat.value += ((target === 'cortex' && !morph ? 1 : 0) - uniforms.uFlat.value) * 0.05;
+  uniforms.uCore.value += ((view === 'andromeda' ? 1 : 0) - uniforms.uCore.value) * 0.05;
   if (morph) {
     const k = Math.min(1, (performance.now() - morph.t0) / 2600); uniforms.uMix.value = k;
     if (k >= 1) {
@@ -1395,7 +1403,7 @@ async function boot() {
   const qs = new URLSearchParams(location.search);
   if (qs.get('t')) document.title += ' · ' + qs.get('t');
   if (qs.get('theme') && THEMES[qs.get('theme')]) { theme = qs.get('theme'); paint(); }
-  if (qs.get('view')) setTimeout(() => setView(qs.get('view')), 400);
+  if (qs.get('view')) { const tryView = () => { if (layouts[qs.get('view')] && !morph) setView(qs.get('view')); else setTimeout(tryView, 500); }; setTimeout(tryView, 400); }
   if (qs.get('split')) setTimeout(() => $('#b-split').click(), 400);
   if (qs.get('hover')) { const [x, y] = qs.get('hover').split(',').map(Number); setTimeout(() => { mouse = [x, y, 0]; const t = $('#tip'); t.style.left = x + 18 + 'px'; t.style.top = y + 14 + 'px'; }, 1500); }
   if (qs.get('inspect')) { const [sid, ...rest] = qs.get('inspect').split(':'); setTimeout(() => { const i = keyMap.get(sid + '\0' + rest.join(':')); if (i !== undefined) select(i); }, 2500); }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>CEREBRVM</title>
+<title>CEREBRUM</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="cerebrum.css">
 <script type="importmap">
@@ -12,20 +12,12 @@
 <body>
 <canvas id="gl"></canvas>
 
-<!-- Leonardo construction layer (shown in the ATRAMENTVM theme) -->
-<svg id="codex" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-  <circle cx="500" cy="520" r="410"/><rect x="155" y="175" width="690" height="690"/>
-  <circle cx="500" cy="520" r="300" class="thin"/><circle cx="500" cy="520" r="4" class="dot"/>
-  <line x1="40" y1="520" x2="960" y2="520" class="thin"/><line x1="500" y1="60" x2="500" y2="980" class="thin"/>
-  <line x1="155" y1="175" x2="845" y2="865" class="hair"/><line x1="845" y1="175" x2="155" y2="865" class="hair"/>
-  <path d="M90 520 A410 410 0 0 1 500 110" class="hair"/><path d="M500 930 A410 410 0 0 1 910 520" class="hair"/>
-</svg>
 
 <div id="labels"></div>
 <svg id="leaders"></svg>
 
 <header id="hud-left">
-  <h1>CEREBRVM</h1>
+  <h1>CEREBRUM</h1>
   <div class="sub">your storage, thinking</div>
   <ul id="sources"></ul>
   <div class="tot" id="totals"></div>
@@ -36,7 +28,7 @@
 <nav id="hud-top">
   <button id="b-grow">WATCH IT GROW</button>
   <button id="b-split">SPLIT APART</button>
-  <button id="b-theme">CARBONE</button>
+  <button id="b-theme">BONE</button>
 </nav>
 
 <aside id="feed"><h2>SYNAPSES <span id="rate">0 / min</span></h2><ol id="feed-list"></ol>
@@ -48,7 +40,7 @@
     <button data-view="cortex" class="on">CORTEX</button>
     <button data-view="andromeda">ANDROMEDA</button>
     <button data-view="genome">GENOME</button>
-    <button data-view="singularity">SINGVLARITAS</button>
+    <button data-view="singularity">SINGULARITY</button>
   </div>
   <div id="ask"><input id="q" placeholder="ASK THE BRAIN  ·  find any file" autocomplete="off" spellcheck="false"><ol id="results"></ol></div>
 </footer>
@@ -60,10 +52,6 @@
   <div class="pl-btns"><button id="pl-open">OPEN</button><button id="pl-folder">FOLDER</button><button id="pl-copy">COPY PATH</button><button id="pl-x">× CLOSE</button></div>
 </div>
 
-<!-- Leonardo's mirror-written marginalia -->
-<div class="mirror m1">la sapientia è figliola della sperientia</div>
-<div class="mirror m2">ogni nostra cognitione prencipia da sentimenti</div>
-<div class="mirror m3">dell'anatomia del cervello · De' nervi · De' ventricoli</div>
 
 <div id="browser" hidden>
   <div class="crumbs" id="crumbs"></div>
@@ -73,7 +61,7 @@
 
 <div id="tip" hidden></div><div id="reticle" hidden></div>
 
-<div id="boot"><div>CEREBRVM</div><span id="boot-msg">reading your storage…</span></div>
+<div id="boot"><div>CEREBRUM</div><span id="boot-msg">reading your storage…</span></div>
 <script type="module" src="cerebrum.js"></script>
 </body>
 </html>
