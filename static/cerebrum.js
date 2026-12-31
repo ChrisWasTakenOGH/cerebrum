@@ -24,7 +24,7 @@ const SPARE = 30000;                       // room for files created while we wa
 const _c = h => new THREE.Color(h), _mix = (a, b, t) => '#' + _c(a).lerp(_c(b), t).getHexString();
 function mkTheme(label, ink, night, acc) {
   return { label, paper: night, edge: _mix(night, '#000000', 0.6), stain: night, body: _mix(night, ink, 0.03), chalk: ink, shade: night,
-    hot: '#ffffff', glow: acc, fire: acc, speck: ink, bloom: [0.35, 0.3, 0.92], dots: true,
+    hot: '#ffffff', glow: acc, fire: acc, speck: ink, bloom: [0.18, 0.25, 0.95], dots: true,
     pal: [_mix(ink, night, 0.18), acc, _mix(ink, acc, 0.5), _mix(acc, '#ffffff', 0.45), ink, _mix(acc, night, 0.3), _mix(ink, acc, 0.25), _mix(acc, ink, 0.7)] };
 }
 const THEMES = {
@@ -55,6 +55,14 @@ controls.enableDamping = true; controls.dampingFactor = 0.06; controls.autoRotat
 controls.minDistance = 0.5; controls.maxDistance = 16;
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
+const cap = new ShaderPass({             // a crowd of lit dots adds up without end: cap the light before the bloom sees it
+  uniforms: { tDiffuse: { value: null }, uMax: { value: 1.1 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uMax; varying vec2 vUv;
+    void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; c = any(isnan(c)) ? vec3(0.0) : c; float m = max(c.r, max(c.g, c.b));
+      gl_FragColor = vec4(m > uMax ? c * (uMax / m) : c, 1.0); }`,
+});
+composer.addPass(cap);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.1, 0.6, 0.08);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
@@ -403,20 +411,21 @@ const VERT = /* glsl */`
     gl_PointSize = max(aSize * uScale / -mv.z, uPickMin) * born * keep;
 #else
     float dt = max(uTime - aHeat, 0.0);
-    float flash = exp(-dt * 2.4) * 1.4 + exp(-dt / 14.0) * 0.3;
+    float flash = exp(-dt * 2.4) * 1.0 + exp(-dt / 14.0) * 0.15;
     float justBorn = smoothstep(0.03, 0.0, uGrow - aBirth) * born;
     float sel = mix(1.0, mix(0.12, 2.6, aSel), uSelOn);
     float tw = 0.7 + 0.3 * sin(uTime * 1.3 + aRand * 50.0);
-    float lit = 1.0;                                       // on the cortex every file is a dot of the tissue, lit by the surface it sits on
-    if (uFlat > 0.001) { vec3 n = normalize(mat3(modelMatrix) * aNrm), wp = (modelMatrix * vec4(p, 1.0)).xyz, V = normalize(cameraPosition - wp);
+    float lit = 1.0;                                       // on the cortex every file is a dot of the tissue, lit by the surface it sits on (a file added while watching has no normal yet)
+    if (uFlat > 0.001 && dot(aNrm, aNrm) > 1e-6) { vec3 n = normalize(mat3(modelMatrix) * aNrm), wp = (modelMatrix * vec4(p, 1.0)).xyz, V = normalize(cameraPosition - wp);
       float wrap = clamp((dot(n, normalize(vec3(-0.5, 0.75, 0.45))) + 0.3) / 1.3, 0.0, 1.0), rim = pow(1.0 - abs(dot(n, V)), 2.5);
       lit = mix(1.0, 0.1 + 1.05 * wrap * wrap + 0.3 * rim, uFlat); }
     float tone = lit * 0.95;
-    vCol = (aColor * tw * tone * df(-mv.z) + uHot * (flash + justBorn * 0.5) + hov * 3.0) * sel;
+    vCol = (aColor * tw * tone * df(-mv.z) + uGlow * (flash * 0.6 + justBorn * 0.3) + hov * 1.2) * sel;
+    vCol = any(isnan(vCol)) ? vec3(0.0) : clamp(vCol, 0.0, 2.5);   // never a value the bloom could spread into a white-out
     vA = born;
     keep = max(keep, step(0.05, flash));                 // a file that acts always shows
     float base = clamp(aSize * uScale * 1.25 / -mv.z, 1.4, 7.0);
-    gl_PointSize = min(base * (1.0 + flash * 1.5 + aSel * uSelOn * 1.4 + justBorn * 0.8 + hov * 4.0), 46.0) * born * keep;
+    gl_PointSize = min(base * (1.0 + flash * 0.6 + aSel * uSelOn * 1.4 + justBorn * 0.8 + hov * 3.0), 46.0) * born * keep;
     vA *= smoothstep(0.006, 0.03, -mv.z);
 #endif
     gl_Position = projectionMatrix * mv;
@@ -989,11 +998,11 @@ const pulseMat = new THREE.ShaderMaterial({     // a red-chalk stroke with an in
     void main(){ float pr = (uTime - aStart) / 0.9; float b = pr - aT;
       float head = exp(-b * b * 900.0); float trail = step(0.0, b) * exp(-b * 5.0);
       float life = step(0.0, pr) * (1.0 - smoothstep(1.0, 1.55, pr));
-      vG = (head * 1.4 + trail * 0.5) * life * smoothstep(0.0, 0.2, aT); vH = head; vC = aColor;
+      vG = (head * 0.7 + trail * 0.22) * life * smoothstep(0.0, 0.2, aT); vH = head; vC = aColor;
       vec4 mv = modelViewMatrix * vec4(position, 1.0);
-      gl_PointSize = vG < 0.01 ? 0.0 : uScale * (0.8 + 3.2 * head + 0.9 * trail) / -mv.z * 1.6; gl_Position = projectionMatrix * mv; }`,
+      gl_PointSize = vG < 0.01 ? 0.0 : clamp(uScale * (0.8 + 1.6 * head + 0.5 * trail) / -mv.z * 1.3, 1.5, 6.0); gl_Position = projectionMatrix * mv; }`,
   fragmentShader: `uniform vec3 uGlow; varying float vG; varying float vH; varying vec3 vC; void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d) * 4.0; if (r > 1.0) discard;
-      float a = exp(-r * 3.0) * vG; gl_FragColor = vec4(mix(uGlow, vec3(1.0), vH * 0.5) * a + vC * a * 0.3, a); }`,
+      float a = (1.0 - smoothstep(0.4, 1.0, r)) * vG; gl_FragColor = vec4(uGlow * a, a); }`,   // dots in the accent, no white flare
 });
 const pulses = new THREE.Points(pulseGeo, pulseMat); pulses.frustumCulled = false; pulses.renderOrder = 4; scene.add(pulses);
 let slot = 0, pulsesThisSec = 0, secMark = 0, pulseDirty = false;
@@ -1001,7 +1010,7 @@ const tmpC = new THREE.Color();
 function shot(from, to, color) {
   const now = uniforms.uTime.value;
   if (now - secMark > 1) { secMark = now; pulsesThisSec = 0; }
-  if (++pulsesThisSec > 90) return;
+  if (++pulsesThisSec > 14) return;                 // a few at a time: a storm of them reads as a flashing light
   const s = slot++ % POOL, base = s * SEG; tmpC.set(color);
   const mid = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2], l = Math.hypot(...mid) || 1, lift = 0.25 + Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) * 0.25;
   const ctrl = [mid[0] + mid[0] / l * lift, mid[1] + mid[1] / l * lift + 0.15, mid[2] + mid[2] / l * lift];
@@ -1381,8 +1390,11 @@ function frame(ts) {
   const ri = hoverIdx;
   if (ri !== -1) { if (ri >= 0) v3.set(...displayedPos(ri)); v3.project(camera); const r = $('#reticle'); r.hidden = false; r.style.left = (v3.x * 0.5 + 0.5) * innerWidth + 'px'; r.style.top = (-v3.y * 0.5 + 0.5) * innerHeight + 'px'; }
   else $('#reticle').hidden = true;
+  if (HIDE.size) { bloom.enabled = !HIDE.has('bloom'); cap.enabled = !HIDE.has('cap'); lens.enabled = !HIDE.has('lens'); dust.visible = !HIDE.has('dust'); pulses.visible = !HIDE.has('pulses');
+    atom.visible = atom.visible && !HIDE.has('atom'); axons.visible = !HIDE.has('axons'); if (points) points.visible = !HIDE.has('points'); bodyGroup.visible = !HIDE.has('body'); backdrop.visible = !HIDE.has('backdrop'); }
   drawLabels(); composer.render();
 }
+const HIDE = new Set((new URLSearchParams(location.search).get('hide') || '').split(',').filter(Boolean));   // debug: ?hide=bloom,dust,…
 
 // ── boot ─────────────────────────────────────────────────────────────────────
 async function boot() {
@@ -1409,5 +1421,5 @@ async function boot() {
   if (qs.get('inspect')) { const [sid, ...rest] = qs.get('inspect').split(':'); setTimeout(() => { const i = keyMap.get(sid + '\0' + rest.join(':')); if (i !== undefined) select(i); }, 2500); }
   if (qs.get('cam')) { const c = qs.get('cam').split(',').map(Number); camera.position.set(c[0], c[1], c[2]); controls.autoRotate = false; idleSince = Infinity; }
 }
-if (new URLSearchParams(location.search).get('t') === 'TEST') window.__cb = { camera, controls, uniforms, dp: i => displayedPos(i), card: () => cardIdx, fly: () => !!fly, open: () => plateOpen };
+if (new URLSearchParams(location.search).get('t') === 'TEST') window.__cb = { camera, controls, uniforms, dp: i => displayedPos(i), ev: b => onEvents(b), srcs: () => sources.map(x => x.id), paths: n => fPath.slice(0, n), card: () => cardIdx, fly: () => !!fly, open: () => plateOpen };
 boot().catch(err => { $('#boot-msg').textContent = 'could not read the index: ' + err; console.error(err); });
