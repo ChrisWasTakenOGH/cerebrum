@@ -152,3 +152,18 @@ h2, #rate, #sources li em, .legend, .pl-k, #card .k, .lab.core { color: var(--ac
 #feed-list li .t { color: var(--faint); }
 .op-read { background: var(--op-read); } .op-write { background: var(--op-write); } .op-create { background: var(--op-create); }
 .op-delete { background: var(--op-delete); } .op-tool { background: var(--op-tool); } .op-net { background: var(--op-net); } .op-disk { background: var(--op-disk); }
+/* the feed shows only time + action: the panel is as wide as its widest line, against the right edge */
+#feed { width: max-content; right: 32px; }
+#feed .legend { white-space: nowrap; }
+#feed h2 { gap: 24px; }
+/* readable over the dots: a night halo round every letter and a soft night pad under each panel; on the night ground both vanish */
+body { --halo: #000; }
+#hud-left, #feed, #hud-top, #hud-bottom, .lab, #card, #tip {
+  text-shadow: 0 0 2px var(--halo), 0 0 3px var(--halo), 0 0 6px var(--halo), 0 0 12px var(--halo);
+}
+#hud-left, #feed, #hud-top, #views, #ask {
+  background: color-mix(in srgb, var(--halo) 88%, transparent);
+  box-shadow: 0 0 40px 30px color-mix(in srgb, var(--halo) 88%, transparent);
+  border-radius: 24px;
+}
+#ask { border-radius: 0; }
